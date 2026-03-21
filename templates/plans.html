@@ -1,0 +1,100 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Choose Your Plan — FreeLoot</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <link rel="stylesheet" href="{% static 'css/freeloot.css' %}">
+</head>
+<body style="background:var(--clr-bg-black);margin:0;padding:0;">
+
+<nav class="fl-navbar is-scrolled">
+    <div style="display:flex;align-items:center;gap:2rem;">
+        <a href="{% url 'base:home' %}" class="nav-brand">Free<span>Loot</span></a>
+    </div>
+    <div class="nav-right">
+        {% if request.user.is_authenticated %}
+            <a href="{% url 'user:logout' %}" style="color:white;font-weight:600;font-size:0.9rem;">Sign Out</a>
+        {% else %}
+            <a href="{% url 'user:login' %}" style="color:white;font-weight:600;font-size:0.9rem;">Sign In</a>
+        {% endif %}
+    </div>
+</nav>
+
+<div class="plans-container fade-in-up" style="padding-top:80px;text-align:center;">
+    <h1 style="font-family:'Playfair Display';font-size:3.5rem;margin-bottom:1rem;">Choose the plan that's right for you</h1>
+    <p style="color:var(--clr-text-sub);font-size:1.1rem;margin-bottom:3rem;">Downgrade, upgrade or cancel any time.</p>
+
+    <!-- Django Messages -->
+    {% if messages %}
+        <div style="max-width:600px;margin:0 auto 2rem;background:rgba(40,167,69,0.2);border-left:4px solid #28a745;padding:15px;color:white;text-align:left;">
+            {% for m in messages %}
+                <i class="fas fa-check-circle"></i> {{ m }}
+            {% endfor %}
+        </div>
+    {% endif %}
+
+    {% if is_premium %}
+        <div style="margin:2rem auto;padding:2rem;background:rgba(229,9,20,0.1);border:1px solid rgba(229,9,20,0.4);border-radius:12px;max-width:600px;">
+            <i class="fas fa-crown" style="font-size:3rem;color:var(--clr-primary);margin-bottom:1rem;"></i>
+            <h2 style="font-size:1.5rem;margin-bottom:10px;">You are currently Premium!</h2>
+            <p style="color:var(--clr-text-sub);margin-bottom:1.5rem;">Thank you for subscribing to FreeLoot.</p>
+            <a href="{% url 'plan:cancel-sub' %}" class="fl-btn fl-btn-outline" style="border-color:var(--clr-primary);color:var(--clr-primary);">Cancel Subscription</a>
+        </div>
+    {% endif %}
+
+    <div class="plans-grid">
+        {% for p in plans %}
+        <!-- Logic to highlight middle plan or premium flag -->
+        <div class="plan-card {% if 'Premium' in p.label %}premium{% endif %}">
+            {% if 'Premium' in p.label %}
+                <div class="popular-badge">Most Popular</div>
+            {% endif %}
+            
+            <h2 class="plan-name">{{ p.label }}</h2>
+            <div class="plan-price">₹{{ p.price }} <span style="font-size:1rem;color:var(--clr-text-sub);font-weight:400;">/mo</span></div>
+            <p style="color:var(--clr-text-sub);margin-bottom:2rem;">{{ p.description }}</p>
+            
+            <div class="plan-features">
+                <div class="feature-item"><i class="fas fa-check"></i> Max Quality: {{ p.get_max_quality_display }}</div>
+                {% for feature in p.get_features_list %}
+                    <div class="feature-item"><i class="fas fa-check"></i> {{ feature }}</div>
+                {% empty %}
+                    <div class="feature-item"><i class="fas fa-check"></i> Ad-free experience</div>
+                    <div class="feature-item"><i class="fas fa-check"></i> Cancel anytime</div>
+                {% endfor %}
+            </div>
+
+            {% if not request.user.is_authenticated %}
+                <a href="{% url 'user:login' %}?next={% url 'plan:plans' %}" class="choose-plan-btn" style="display:block;text-align:center;">Sign In to Choose</a>
+            {% else %}
+                {% if not is_premium %}
+                    <!-- Dummy Pay Path -->
+                    <a href="{% url 'plan:dummy-pay' p.id %}" class="choose-plan-btn" style="display:block;text-align:center;">Choose {{ p.label }}</a>
+                {% else %}
+                    <button class="choose-plan-btn" style="opacity:0.5;cursor:not-allowed;" disabled>Current Plan</button>
+                {% endif %}
+            {% endif %}
+        </div>
+        {% endfor %}
+    </div>
+
+    <!-- Security Badges -->
+    <div style="margin-top:4rem;color:var(--clr-text-muted);font-size:0.85rem;display:flex;justify-content:center;gap:2rem;">
+        <span><i class="fas fa-lock"></i> SSL Secured</span>
+        <span><i class="fab fa-cc-stripe"></i> Stripe Verified</span>
+        <span><i class="fas fa-shield-alt"></i> Safe Payment</span>
+    </div>
+</div>
+
+<footer class="fl-footer" style="margin-top:0;border-top:none;">
+    <div class="container text-center" style="color:var(--clr-text-muted);font-size:0.9rem;">
+        © 2024 FreeLoot. Demo payment mode is currently active.
+    </div>
+</footer>
+
+</body>
+</html>

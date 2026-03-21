@@ -1,0 +1,75 @@
+{% load static %}
+{% load socialaccount %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sign Up — FreeLoot</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <link rel="stylesheet" href="{% static 'css/freeloot.css' %}">
+</head>
+<body class="auth-page-bg" style="margin:0;">
+
+<div style="position:absolute;top:30px;left:40px;z-index:100;">
+    <a href="{% url 'base:home' %}" class="nav-brand">Free<span>Loot</span></a>
+</div>
+
+<div class="auth-card fade-in-up" style="max-width:500px;">
+    <div class="auth-header text-center">
+        <h1 class="auth-title" style="color:white;font-family:'Playfair Display';">Join FreeLoot</h1>
+        <p class="text-sub" style="margin-bottom:20px;">Create an account to start streaming.</p>
+    </div>
+
+    {% if messages %}
+        <div style="background:rgba(229,9,20,0.1);border-left:4px solid var(--clr-primary);padding:10px;margin-bottom:20px;color:white;font-size:0.9rem;">
+            {% for m in messages %}
+                {% if m.tags == 'error' %}
+                    <i class="fas fa-exclamation-circle"></i> User with that username or email already exists.
+                {% else %}
+                    {{ m }}
+                {% endif %}
+            {% endfor %}
+        </div>
+    {% endif %}
+
+    <form method="post" action="{% url 'user:register' %}">
+        {% csrf_token %}
+        <div class="input-field">
+            <input type="text" name="username" class="fl-input" placeholder="Username" required autocomplete="username">
+        </div>
+        
+        <div class="input-field">
+            <input type="email" name="email" class="fl-input" placeholder="Email Address" required autocomplete="email">
+        </div>
+        
+        <div style="display:flex;gap:10px;margin-bottom:1.25rem;">
+            <input type="password" name="password1" class="fl-input" placeholder="Create Password" required autocomplete="new-password" style="margin-bottom:0;">
+            <input type="password" name="password2" class="fl-input" placeholder="Confirm Password" required autocomplete="new-password" style="margin-bottom:0;">
+        </div>
+
+        <button type="submit" class="auth-btn">Sign Up</button>
+    </form>
+    
+    <div style="display:flex;align-items:center;margin:2rem 0;color:var(--clr-text-sub);font-size:0.85rem;">
+        <hr style="flex-grow:1;border:none;border-top:1px solid rgba(255,255,255,0.1);">
+        <span style="padding:0 10px;">OR</span>
+        <hr style="flex-grow:1;border:none;border-top:1px solid rgba(255,255,255,0.1);">
+    </div>
+
+    <form action="{% provider_login_url 'google' %}" method="post" style="width:100%;">
+        {% csrf_token %}
+        <button type="submit" class="google-auth-btn" style="width:100%;border:none;cursor:pointer;">
+            <img src="https://upload.wikimedia.org/wikipedia/commons/c/c1/Google_%22G%22_logo.svg" alt="Google" style="width:20px;height:20px;">
+            Sign up with Google
+        </button>
+    </form>
+
+    <div class="auth-footer text-center">
+        <p class="auth-switch">Already have an account? <a href="{% url 'user:login' %}">Sign In</a>.</p>
+    </div>
+</div>
+
+</body>
+</html>

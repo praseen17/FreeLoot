@@ -1,0 +1,673 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ movie.title }} — FreeLoot</title>
+    <!-- Fonts & Icons -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Playfair+Display:wght@700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <link rel="stylesheet" href="{% static 'css/freeloot.css' %}">
+</head>
+<body>
+
+<!-- ═══════════════════════════════════════════════════════════════════════════
+     NAVBAR
+══════════════════════════════════════════════════════════════════════════════ -->
+<nav class="fl-navbar is-scrolled" id="navbar">
+    <div style="display:flex;align-items:center;gap:2rem;">
+        <a href="{% url 'base:home' %}" class="nav-brand">Free<span>Loot</span></a>
+        <ul class="nav-menu">
+            <li><a href="{% url 'base:home' %}" class="nav-item">Home</a></li>
+            <li><a href="{% url 'base:movies' %}" class="nav-item">Movies</a></li>
+            <li><a href="{% url 'base:tv-shows' %}" class="nav-item">TV Shows</a></li>
+        </ul>
+    </div>
+    <div class="nav-right">
+        <form class="search-wrapper" action="{% url 'base:search' %}" method="get">
+            <i class="fas fa-search search-btn"></i>
+            <input type="text" name="query" placeholder="Search..." class="search-input" autocomplete="off">
+        </form>
+        <a href="{% url 'user:profile' %}" class="profile-avatar">
+            {% if request.user.profile.profile_pic %}
+                <img src="{{ request.user.profile.profile_pic.url }}" style="width:100%;height:100%;border-radius:50%;object-fit:cover;">
+            {% else %}
+                {{ request.user.profile.get_initials }}
+            {% endif %}
+        </a>
+    </div>
+</nav>
+
+<!-- ═══════════════════════════════════════════════════════════════════════════
+     MAIN CONTENT
+══════════════════════════════════════════════════════════════════════════════ -->
+<main style="padding-top:80px;background:var(--clr-bg-black);min-height:100vh;">
+
+    <!-- VIDEO PLAYER SECTION -->
+    <section class="container" style="max-width:1400px;margin:2rem auto;">
+        
+        {% if movie.is_premium and not is_premium_user %}
+        <!-- PREMIUM PAYWALL -->
+        <div class="fl-player-container" style="display:flex;align-items:center;justify-content:center;background:linear-gradient(rgba(0,0,0,0.8),rgba(0,0,0,0.8)),url('{% if poster %}{{ poster.poster.url }}{% endif %}') center/cover;">
+            <div style="text-align:center;padding:2rem;">
+                <i class="fas fa-lock" style="font-size:3rem;color:var(--clr-primary);margin-bottom:1rem;"></i>
+                <h2 style="font-family:'Playfair Display';font-size:2.5rem;margin-bottom:1rem;">Premium Content</h2>
+                <p style="color:#b3b3b3;margin-bottom:2rem;max-width:500px;margin-left:auto;margin-right:auto;">Unlock "{{ movie.title }}" and thousands of other titles with a FreeLoot Premium subscription.</p>
+                <a href="{% url 'plan:plans' %}" class="fl-btn fl-btn-primary">View Plans</a>
+            </div>
+        </div>
+        {% else %}
+        <!-- ACTUAL VIDEO PLAYER -->
+        <div class="fl-player-container" id="videoContainer">
+            <!-- Central Play/Pause Feedback Icon -->
+            <div class="player-center-feedback"><i class="fas fa-play feedback-icon" id="feedbackIcon"></i></div>
+            
+            <video class="video-element" id="mainVideo" 
+                   {% if poster %}poster="{{ poster.poster.url }}"{% endif %}
+                   preload="metadata">
+                {% if movie.video_file %}
+                    <source src="{{ movie.video_file.url }}" type="video/mp4">
+                {% elif movie.video_url %}
+                    <source src="{{ movie.video_url }}" type="video/mp4">
+                {% else %}
+                    <!-- Fallback demo video -->
+                    <source src="http://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4" type="video/mp4">
+                {% endif %}
+                Your browser does not support HTML5 video.
+            </video>
+
+            <!-- Custom Controls Overlay -->
+            <div class="player-ui-overlay" id="videoControls">
+                <!-- Top: Back Button and Title -->
+                <div class="player-top-bar">
+                    <div class="player-back-btn" onclick="history.back()"><i class="fas fa-arrow-left"></i></div>
+                    <div class="player-movie-info">
+                        <h2>{{ movie.title }}</h2>
+                        <span>{{ movie.year }} • {{ movie.runtime_display }}</span>
+                    </div>
+                </div>
+
+                <!-- Bottom: Seekbar and Controls -->
+                <div class="player-bottom-controls">
+                    <div class="seekbar-container" id="seekBarContainer">
+                        <div class="seekbar-progress" id="seekBarProgress"><div class="seekbar-handle"></div></div>
+                    </div>
+                    
+                    <div class="controls-row">
+                        <div class="controls-left">
+                            <i class="fas fa-play ctrl-btn" id="playPauseBtn"></i>
+                            <div class="volume-group">
+                                <i class="fas fa-volume-up ctrl-btn" id="muteBtn"></i>
+                                <input type="range" class="volume-bar-input" id="volumeBar" min="0" max="1" step="0.1" value="1">
+                            </div>
+                            <div class="time-box">
+                                <span class="current-time" id="currentTimeDisp">0:00</span> / <span id="durationDisp">0:00</span>
+                            </div>
+                        </div>
+                        
+                        <div class="controls-right">
+                            <i class="fas fa-backward ctrl-btn" id="rewindBtn" title="Rewind 10s"></i>
+                            <i class="fas fa-forward ctrl-btn" id="forwardBtn" title="Forward 10s"></i>
+                            <i class="fas fa-tachometer-alt ctrl-btn" id="speedBtn" title="Playback Speed"></i>
+                            <i class="fas fa-expand ctrl-btn" id="fullscreenBtn" title="Fullscreen"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+        
+        <!-- MOVIE DETAILS & ACTIONS -->
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-top:2rem;flex-wrap:wrap;gap:2rem;">
+            <div style="flex:1;min-width:300px;">
+                <h1 style="font-family:'Playfair Display';font-size:3rem;margin-bottom:0.5rem;">{{ movie.title }}</h1>
+                <div style="display:flex;gap:1rem;color:var(--clr-text-sub);font-size:0.95rem;margin-bottom:1.5rem;align-items:center;">
+                    <span style="color:#00e676;font-weight:700;">{{ movie.year }}</span>
+                    <span style="border:1px solid #666;padding:2px 6px;border-radius:4px;font-size:0.8rem;">16+</span>
+                    <span>{{ movie.runtime_display }}</span>
+                    <span style="background:rgba(255,255,255,0.1);padding:2px 8px;border-radius:4px;">{{ movie.get_language_display }}</span>
+                </div>
+                
+                <p style="font-size:1.1rem;line-height:1.7;color:#ddd;margin-bottom:1.5rem;">
+                    {{ movie.storyline }}
+                </p>
+                
+                <div style="display:flex;gap:3rem;margin-top:1.5rem;color:var(--clr-text-sub);font-size:0.9rem;">
+                    <div>
+                        <strong style="color:white;display:block;margin-bottom:4px;">Starring</strong>
+                        {{ movie.cast|default:"Not available" }}
+                    </div>
+                    <div>
+                        <strong style="color:white;display:block;margin-bottom:4px;">Director</strong>
+                        {{ movie.director|default:"Not available" }}
+                    </div>
+                    <div>
+                        <strong style="color:white;display:block;margin-bottom:4px;">Genres</strong>
+                        {{ genre }}
+                    </div>
+                </div>
+            </div>
+            
+            <div style="display:flex;gap:1.5rem;">
+                <button class="fl-btn fl-btn-outline" onclick="toggleWatchlist()">
+                    <i class="fas {% if watchlist %}fa-check{% else %}fa-plus{% endif %}" id="wl-icon"></i> 
+                    <span id="wl-text">{% if watchlist %}In My List{% else %}Add to List{% endif %}</span>
+                </button>
+            </div>
+        </div>
+    </section>
+
+    <!-- ═══════════════════════════════════════════════════════════════════════════
+         REVIEWS SECTIONS (Stars)
+    ══════════════════════════════════════════════════════════════════════════════ -->
+    <section class="container" style="max-width:1400px;margin:4rem auto;">
+        <div style="border-top:1px solid var(--border-light);padding-top:3rem;"></div>
+        <h2 style="font-size:1.8rem;margin-bottom:2rem;border-left:4px solid var(--clr-primary);padding-left:15px;">User Reviews</h2>
+        
+        <div style="display:flex;gap:4rem;flex-wrap:wrap;">
+            <!-- Review Stats -->
+            <div style="flex:0 0 300px;">
+                <div style="font-size:4rem;font-weight:800;font-family:'Playfair Display';line-height:1;">
+                    {{ avg_rating }}<span style="font-size:1.5rem;color:var(--clr-text-sub);">/5</span>
+                </div>
+                <div style="color:#ffc107;font-size:1.2rem;margin:10px 0;">
+                    ★★★★★
+                </div>
+                <div style="color:var(--clr-text-sub);font-size:0.9rem;margin-bottom:2rem;">Based on {{ review_count }} reviews</div>
+                
+                <!-- Your Review Box -->
+                {% if user_review %}
+                <div style="background:var(--clr-card-bg);padding:1.5rem;border-radius:8px;border:1px solid rgba(229,9,20,0.3);">
+                    <h4 style="margin-bottom:10px;color:white;">Your Review</h4>
+                    <div style="color:#ffc107;margin-bottom:10px;">
+                        {% for i in "12345"|make_list %}
+                            {% if forloop.counter <= user_review.rating %}★{% else %}☆{% endif %}
+                        {% endfor %}
+                    </div>
+                    <p style="font-size:0.9rem;color:#ccc;margin-bottom:15px;">"{{ user_review.body }}"</p>
+                    <a href="{% url 'user:delete-review' user_review.id %}" style="color:var(--clr-primary);font-size:0.85rem;font-weight:600;"><i class="fas fa-trash"></i> Delete Review</a>
+                </div>
+                {% else %}
+                <div style="background:var(--clr-card-bg);padding:1.5rem;border-radius:8px;">
+                    <h4 style="margin-bottom:15px;color:white;">Write a Review</h4>
+                    <form action="{% url 'user:submit-review' movie.slug %}" method="post">
+                        {% csrf_token %}
+                        <div class="rating-widget" style="margin-bottom:15px;justify-content:flex-start;">
+                            <input type="radio" name="rating" id="star5" value="5" class="star-input"><label for="star5" class="star-label">★</label>
+                            <input type="radio" name="rating" id="star4" value="4" class="star-input"><label for="star4" class="star-label">★</label>
+                            <input type="radio" name="rating" id="star3" value="3" class="star-input"><label for="star3" class="star-label">★</label>
+                            <input type="radio" name="rating" id="star2" value="2" class="star-input"><label for="star2" class="star-label">★</label>
+                            <input type="radio" name="rating" id="star1" value="1" class="star-input" required><label for="star1" class="star-label">★</label>
+                        </div>
+                        <input type="text" name="title" placeholder="Review Title" style="width:100%;background:#333;color:white;border:none;padding:10px;border-radius:4px;margin-bottom:10px;">
+                        <textarea name="body" placeholder="What did you think of the movie?" required style="width:100%;height:100px;background:#333;color:white;border:none;padding:10px;border-radius:4px;margin-bottom:15px;resize:none;"></textarea>
+                        <button type="submit" class="fl-btn fl-btn-primary" style="width:100%;padding:10px;">Submit Review</button>
+                    </form>
+                </div>
+                {% endif %}
+            </div>
+
+            <!-- Review List -->
+            <div style="flex:1;min-width:300px;">
+                {% for r in reviews %}
+                <div style="padding-bottom:1.5rem;margin-bottom:1.5rem;border-bottom:1px solid var(--border-light);">
+                    <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px;">
+                        <div style="display:flex;align-items:center;gap:10px;">
+                            <div style="width:40px;height:40px;background:linear-gradient(45deg,#e50914,#b81d24);border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;">
+                                {{ r.user.profile.get_initials|default:r.user.username|make_list|first|upper }}
+                            </div>
+                            <div>
+                                <div style="font-weight:700;">{{ r.user.username }} {% if r.is_verified_watch %}<i class="fas fa-check-circle" style="color:#00e676;font-size:0.8rem;" title="Verified Watch"></i>{% endif %}</div>
+                                <div style="font-size:0.8rem;color:var(--clr-text-muted);">{{ r.created_at|date:"M d, Y" }}</div>
+                            </div>
+                        </div>
+                        <div style="color:#ffc107;font-size:1.1rem;">
+                            {% for i in "12345"|make_list %}
+                                {% if forloop.counter <= r.rating %}★{% else %}☆{% endif %}
+                            {% endfor %}
+                        </div>
+                    </div>
+                    {% if r.title %}<h5 style="font-size:1.1rem;margin-bottom:8px;">{{ r.title }}</h5>{% endif %}
+                    <p style="color:#ccc;font-size:0.95rem;line-height:1.5;">{{ r.body }}</p>
+                    
+                    <div style="margin-top:10px;font-size:0.85rem;color:var(--clr-text-muted);">
+                        <span style="cursor:pointer;" onclick="voteHelpful('{{ r.id }}', this)">
+                            <i class="far fa-thumbs-up"></i> Helpful (<span class="helpful-count">{{ r.helpful_count }}</span>)
+                        </span>
+                    </div>
+                </div>
+                {% empty %}
+                <p style="color:var(--clr-text-sub);">No reviews yet. Be the first to share your thoughts!</p>
+                {% endfor %}
+            </div>
+        </div>
+    </section>
+
+    <!-- ═══════════════════════════════════════════════════════════════════════════
+         COMMENTS SECTION (Threaded)
+    ══════════════════════════════════════════════════════════════════════════════ -->
+    <section class="container" style="max-width:1400px;margin:4rem auto;">
+        <div class="comments-section">
+            <h2 style="font-size:1.5rem;margin-bottom:2rem;">Community Discussion</h2>
+            
+            <div class="comment-input-area">
+                <div class="comment-avatar" style="display:flex;align-items:center;justify-content:center;background:var(--clr-primary);font-weight:bold;">
+                    {{ request.user.username|make_list|first|upper }}
+                </div>
+                <div class="comment-box">
+                    <textarea id="mainCommentBox" class="comment-textarea" placeholder="Add a comment... Use [spoiler] text [/spoiler] to hide spoilers."></textarea>
+                    <div style="display:flex;justify-content:flex-end;margin-top:10px;">
+                        <button onclick="postComment()" class="fl-btn fl-btn-primary" style="padding:8px 20px;font-size:0.9rem;">Comment</button>
+                    </div>
+                </div>
+            </div>
+
+            <div id="commentsContainer" class="comment-thread">
+                <!-- Comments rendered via JS -->
+                <div style="color:#666;text-align:center;padding:2rem;">Loading discussion...</div>
+            </div>
+            
+            <div style="text-align:center;margin-top:2rem;">
+                <button id="loadMoreCommentsBtn" class="fl-btn fl-btn-outline" style="display:none;" onclick="loadComments(currentPage + 1)">Load More</button>
+            </div>
+        </div>
+    </section>
+
+    <!-- ═══════════════════════════════════════════════════════════════════════════
+         MORE LIKE THIS
+    ══════════════════════════════════════════════════════════════════════════════ -->
+    <section class="container content-row" style="max-width:1400px;margin:4rem auto;padding-bottom:4rem;">
+        <h2 style="font-size:1.5rem;margin-bottom:1.5rem;border-left:4px solid var(--clr-primary);padding-left:15px;">More Like This</h2>
+        <div class="row-scroller" style="padding:0;overflow-x:auto;">
+            {% for mp in moreLikeThis %}
+            <a href="{% url 'base:player' mp.movie.slug %}" class="card-item">
+                <img src="{{ mp.poster.url }}" alt="{{ mp.movie.title }}" class="card-thumb">
+                <div class="card-inner-overlay">
+                    <div class="card-meta">
+                        <div class="item-title">{{ mp.movie.title }}</div>
+                        <div class="item-info"><span>★ {{ mp.movie.rating }}</span></div>
+                    </div>
+                </div>
+            </a>
+            {% empty %}
+                <p style="color:#666;">No similar titles found.</p>
+            {% endfor %}
+        </div>
+    </section>
+
+</main>
+
+<!-- JS State for Player -->
+<script>
+    const MOVIE_SLUG = "{{ movie.slug }}";
+    const CSRF_TOKEN = "{{ csrf_token }}";
+    
+    // ── VIDEO PLAYER LOGIC ──────────────────────────────────────────────────
+    const video = document.getElementById('mainVideo');
+    if(video) {
+        const container = document.getElementById('videoContainer');
+        const playPauseBtn = document.getElementById('playPauseBtn');
+        const muteBtn = document.getElementById('muteBtn');
+        const volumeBar = document.getElementById('volumeBar');
+        const seekBarContainer = document.getElementById('seekBarContainer');
+        const seekBarProgress = document.getElementById('seekBarProgress');
+        const currentTimeDisp = document.getElementById('currentTimeDisp');
+        const durationDisp = document.getElementById('durationDisp');
+        const fullscreenBtn = document.getElementById('fullscreenBtn');
+        const feedbackIcon = document.getElementById('feedbackIcon');
+
+        let isPlaying = false;
+        let controlTimeout;
+
+        // Custom Play/Pause
+        function togglePlay() {
+            if (video.paused) {
+                video.play();
+                playPauseBtn.className = 'fas fa-pause ctrl-btn';
+                isPlaying = true;
+                showFeedback('fa-play');
+            } else {
+                video.pause();
+                playPauseBtn.className = 'fas fa-play ctrl-btn';
+                isPlaying = false;
+                showFeedback('fa-pause');
+            }
+        }
+
+        function showFeedback(iconClass) {
+            feedbackIcon.className = `fas ${iconClass} feedback-icon`;
+            // Trigger animation rest
+            feedbackIcon.style.animation = 'none';
+            feedbackIcon.offsetHeight; // trigger reflow
+            feedbackIcon.style.animation = 'feedbackFade 0.7s ease forwards';
+        }
+
+        playPauseBtn.addEventListener('click', togglePlay);
+        video.addEventListener('click', togglePlay);
+
+        // Hide controls after 3 seconds of inactivity
+        function resetControlTimeout() {
+            container.classList.add('is-active');
+            container.style.cursor = 'default';
+            clearTimeout(controlTimeout);
+            if(isPlaying) {
+                controlTimeout = setTimeout(() => {
+                    container.classList.remove('is-active');
+                    container.style.cursor = 'none';
+                }, 3000);
+            }
+        }
+        container.addEventListener('mousemove', resetControlTimeout);
+        container.addEventListener('mouseleave', () => { if(isPlaying) container.classList.remove('is-active'); });
+
+        // Update Time & Seekbar
+        video.addEventListener('timeupdate', () => {
+            if(!video.duration) return;
+            const progress = (video.currentTime / video.duration) * 100;
+            seekBarProgress.style.width = `${progress}%`;
+            currentTimeDisp.textContent = formatTime(video.currentTime);
+        });
+
+        video.addEventListener('loadedmetadata', () => {
+            durationDisp.textContent = formatTime(video.duration);
+            loadWatchProgress();
+        });
+
+        // Seek functionality
+        seekBarContainer.addEventListener('click', (e) => {
+            const rect = seekBarContainer.getBoundingClientRect();
+            const pos = (e.clientX - rect.left) / rect.width;
+            video.currentTime = pos * video.duration;
+            showFeedback('fa-step-forward');
+        });
+
+        // Volume
+        volumeBar.addEventListener('input', (e) => {
+            video.volume = e.target.value;
+            video.muted = video.volume === 0;
+            updateVolumeIcon();
+        });
+
+        muteBtn.addEventListener('click', () => {
+            video.muted = !video.muted;
+            if(!video.muted && video.volume === 0) video.volume = 1;
+            volumeBar.value = video.muted ? 0 : video.volume;
+            updateVolumeIcon();
+        });
+
+        function updateVolumeIcon() {
+            if (video.muted || video.volume === 0) muteBtn.className = 'fas fa-volume-mute ctrl-btn';
+            else if (video.volume < 0.5) muteBtn.className = 'fas fa-volume-down ctrl-btn';
+            else muteBtn.className = 'fas fa-volume-up ctrl-btn';
+        }
+
+        // Additional Controls
+        const rewindBtn = document.getElementById('rewindBtn');
+        const forwardBtn = document.getElementById('forwardBtn');
+        const speedBtn = document.getElementById('speedBtn');
+
+        if(rewindBtn) {
+            rewindBtn.addEventListener('click', () => {
+                video.currentTime = Math.max(0, video.currentTime - 10);
+                showFeedback('fa-backward');
+            });
+        }
+        
+        if(forwardBtn) {
+            forwardBtn.addEventListener('click', () => {
+                video.currentTime = Math.min(video.duration, video.currentTime + 10);
+                showFeedback('fa-forward');
+            });
+        }
+        
+        if(speedBtn) {
+            speedBtn.addEventListener('click', () => {
+                const currentSpeed = video.playbackRate;
+                let nextSpeed = 1.0;
+                if(currentSpeed === 1.0) nextSpeed = 1.5;
+                else if(currentSpeed === 1.5) nextSpeed = 2.0;
+                else if(currentSpeed === 2.0) nextSpeed = 0.5;
+                else nextSpeed = 1.0;
+                
+                video.playbackRate = nextSpeed;
+                showFeedback('fa-tachometer-alt');
+            });
+        }
+
+        // Keyboard Shortcuts
+        document.addEventListener('keydown', (e) => {
+            // Avoid triggering shortcuts if user is typing in comments/search
+            const activeTag = document.activeElement ? document.activeElement.tagName.toLowerCase() : '';
+            if (activeTag === 'textarea' || activeTag === 'input') return;
+
+            switch(e.code) {
+                case 'Space':
+                case 'KeyK': // standard web video shortcut
+                    e.preventDefault();
+                    togglePlay();
+                    break;
+                case 'ArrowRight':
+                    e.preventDefault();
+                    if(forwardBtn) forwardBtn.click();
+                    break;
+                case 'ArrowLeft':
+                    e.preventDefault();
+                    if(rewindBtn) rewindBtn.click();
+                    break;
+                case 'ArrowUp':
+                    e.preventDefault();
+                    video.volume = Math.min(1, video.volume + 0.1);
+                    video.muted = video.volume === 0;
+                    volumeBar.value = video.volume;
+                    updateVolumeIcon();
+                    showFeedback('fa-volume-up');
+                    break;
+                case 'ArrowDown':
+                    e.preventDefault();
+                    video.volume = Math.max(0, video.volume - 0.1);
+                    video.muted = video.volume === 0;
+                    volumeBar.value = video.volume;
+                    updateVolumeIcon();
+                    showFeedback(video.muted ? 'fa-volume-mute' : 'fa-volume-down');
+                    break;
+                case 'KeyF':
+                    e.preventDefault();
+                    if(fullscreenBtn) fullscreenBtn.click();
+                    break;
+            }
+        });
+
+        // Fullscreen
+        fullscreenBtn.addEventListener('click', () => {
+            if (!document.fullscreenElement) {
+                container.requestFullscreen().catch(err => console.log(err));
+                fullscreenBtn.className = 'fas fa-compress ctrl-btn';
+            } else {
+                document.exitFullscreen();
+                fullscreenBtn.className = 'fas fa-expand ctrl-btn';
+            }
+        });
+
+        // Watch Progress Saving (every 10 seconds)
+        setInterval(() => {
+            if (isPlaying && video.currentTime > 0) {
+                saveProgress();
+            }
+        }, 10000);
+
+        function saveProgress() {
+            fetch('/save-progress/', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-CSRFToken': CSRF_TOKEN },
+                body: JSON.stringify({
+                    slug: MOVIE_SLUG,
+                    currentTime: video.currentTime,
+                    duration: video.duration,
+                    completed: (video.currentTime / video.duration) > 0.95
+                })
+            });
+        }
+
+        // Load specific progress on start
+        function loadWatchProgress() {
+            const savedTimeStr = "{{ watch_progress.progress_seconds|default:'0' }}";
+            const savedTime = parseInt(savedTimeStr, 10);
+            if(!isNaN(savedTime) && savedTime > 0 && video.duration && savedTime < video.duration - 10) {
+                video.currentTime = savedTime;
+            }
+            
+            // Add history entry
+            fetch('/add-history/', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-CSRFToken': CSRF_TOKEN },
+                body: JSON.stringify({ posterId: '{{ poster.id }}', whatType: 'Movies' })
+            });
+        }
+
+        // Time formatter
+        function formatTime(seconds) {
+            const h = Math.floor(seconds / 3600);
+            const m = Math.floor((seconds % 3600) / 60);
+            const s = Math.floor(seconds % 60);
+            if (h > 0) return `${h}:${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+            return `${m}:${s.toString().padStart(2, '0')}`;
+        }
+    }
+
+    // ── WATCHLIST TOGGLE ────────────────────────────────────────────────────
+    async function toggleWatchlist() {
+        try {
+            const res = await fetch('/watchlist/', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-CSRFToken': CSRF_TOKEN },
+                body: JSON.stringify({ posterId: '{{ poster.id }}', whatType: 'Movies' })
+            });
+            const data = await res.json();
+            const icon = document.getElementById('wl-icon');
+            const txt = document.getElementById('wl-text');
+            if(data.action === 'added') {
+                icon.className = 'fas fa-check';
+                txt.textContent = 'In My List';
+            } else {
+                icon.className = 'fas fa-plus';
+                txt.textContent = 'Add to List';
+            }
+        } catch(e) {}
+    }
+
+    // ── REVIEWS HELPFUL ─────────────────────────────────────────────────────
+    async function voteHelpful(reviewId, el) {
+        const res = await fetch(`/review/helpful/${reviewId}/`, {
+            method: 'POST',
+            headers: { 'X-CSRFToken': CSRF_TOKEN }
+        });
+        const data = await res.json();
+        if(data.status) {
+            el.querySelector('.helpful-count').textContent = data.count;
+            el.style.color = data.status === 'added' ? 'var(--clr-primary)' : 'inherit';
+        }
+    }
+
+    // ── COMMENTS SYSTEM ─────────────────────────────────────────────────────
+    let currentPage = 1;
+    
+    function parseSpoilers(text) {
+        text = text.replace(/</g, "&lt;").replace(/>/g, "&gt;"); // Basic sanitize
+        const regex = /\[spoiler\](.*?)\[\/spoiler\]/gi;
+        return text.replace(regex, '<span class="spoiler-text" onclick="this.classList.toggle(\'revealed\')">$1</span>');
+    }
+
+    function renderComment(c) {
+        let repliesHtml = '';
+        if(c.replies && c.replies.length > 0) {
+            repliesHtml = `<div style="margin-top:1rem;margin-left:2rem;border-left:2px solid #333;padding-left:1rem;">
+                ${c.replies.map(r => `
+                    <div class="comment-item" style="margin-bottom:1rem;">
+                        <div class="comment-avatar" style="width:30px;height:30px;background:${r.avatar_color};display:flex;align-items:center;justify-content:center;font-size:0.8rem;border-radius:50%;">${r.initials}</div>
+                        <div class="comment-content">
+                            <div class="comment-author">${r.user} <span class="comment-time">${r.created_at}</span></div>
+                            <div class="comment-text">${parseSpoilers(r.body)}</div>
+                        </div>
+                    </div>
+                `).join('')}
+            </div>`;
+        }
+
+        return `
+            <div class="comment-item">
+                <div class="comment-avatar" style="background:${c.avatar_color};display:flex;align-items:center;justify-content:center;font-weight:bold;border-radius:50%;">${c.initials}</div>
+                <div class="comment-content">
+                    <div class="comment-author">${c.user} <span class="comment-time">${c.created_at}</span></div>
+                    <div class="comment-text">${parseSpoilers(c.body)}</div>
+                    <div class="comment-actions">
+                        <span class="comment-action"><i class="fas fa-reply"></i> Reply</span>
+                        <span class="comment-action"><i class="far fa-heart"></i> ${c.reactions['❤️'] || 0}</span>
+                        ${c.is_own ? '<span class="comment-action" style="color:red;"><i class="fas fa-trash"></i></span>' : ''}
+                    </div>
+                    ${repliesHtml}
+                </div>
+            </div>
+        `;
+    }
+
+    async function loadComments(page = 1) {
+        try {
+            const res = await fetch(`/comments/${MOVIE_SLUG}/?page=${page}`);
+            const data = await res.json();
+            const container = document.getElementById('commentsContainer');
+            
+            if(page === 1) container.innerHTML = '';
+            
+            if(data.comments.length === 0 && page === 1) {
+                container.innerHTML = '<div style="color:#666;text-align:center;">No comments yet. Start the discussion!</div>';
+            } else {
+                data.comments.forEach(c => {
+                    container.insertAdjacentHTML('beforeend', renderComment(c));
+                });
+            }
+
+            const btn = document.getElementById('loadMoreCommentsBtn');
+            if(data.has_more) {
+                btn.style.display = 'inline-block';
+                currentPage = page;
+            } else {
+                btn.style.display = 'none';
+            }
+        } catch(e) {
+            console.error(e);
+        }
+    }
+
+    async function postComment() {
+        const box = document.getElementById('mainCommentBox');
+        const body = box.value.trim();
+        if(!body) return;
+
+        try {
+            const res = await fetch('/comment/post/', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-CSRFToken': CSRF_TOKEN },
+                body: JSON.stringify({ slug: MOVIE_SLUG, body: body })
+            });
+            const data = await res.json();
+            if(data.status === 'success') {
+                box.value = '';
+                // Prepend new comment
+                const container = document.getElementById('commentsContainer');
+                if(container.innerHTML.includes('No comments')) container.innerHTML = '';
+                container.insertAdjacentHTML('afterbegin', renderComment(data.comment));
+            }
+        } catch(e) {
+            console.error(e);
+        }
+    }
+
+    // Init load
+    window.addEventListener('DOMContentLoaded', () => {
+        loadComments(1);
+    });
+
+</script>
+</body>
+</html>

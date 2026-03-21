@@ -1,0 +1,92 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Search — FreeLoot</title>
+    <!-- Fonts & Icons -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <link rel="stylesheet" href="{% static 'css/freeloot.css' %}">
+</head>
+<body style="background:var(--clr-bg-black);margin:0;padding:0;min-height:100vh;display:flex;flex-direction:column;">
+
+<nav class="fl-navbar is-scrolled">
+    <div style="display:flex;align-items:center;gap:2rem;">
+        <a href="{% url 'base:home' %}" class="nav-brand">Free<span>Loot</span></a>
+        <ul class="nav-menu">
+            <li><a href="{% url 'base:home' %}" class="nav-item">Home</a></li>
+            <li><a href="{% url 'base:movies' %}" class="nav-item">Movies</a></li>
+            <li><a href="{% url 'base:tv-shows' %}" class="nav-item">TV Shows</a></li>
+        </ul>
+    </div>
+    <div class="nav-right">
+        <form class="search-wrapper focus-within" style="width:250px;background:rgba(255,255,255,0.1);border-color:var(--clr-primary);" action="{% url 'base:search' %}" method="get">
+            <button type="submit" class="fas fa-search search-btn" style="background:none;border:none;color:inherit;padding:0;cursor:pointer;"></button>
+            <input type="text" name="query" placeholder="Title, Director, Cast, Genre..." class="search-input" value="{{ query }}" style="width:180px;opacity:1;margin-left:10px;" autocomplete="off" autofocus>
+        </form>
+        {% if request.user.is_authenticated %}
+            <a href="{% url 'user:profile' %}" class="profile-avatar">{{ request.user.profile.get_initials }}</a>
+        {% else %}
+            <a href="{% url 'user:login' %}" style="color:white;font-weight:600;font-size:0.9rem;">Sign In</a>
+        {% endif %}
+    </div>
+</nav>
+
+<main class="container fade-in-up" style="padding-top:100px;flex-grow:1;">
+
+    <div style="margin-bottom:2rem;">
+        {% if query %}
+            <h1 style="font-family:'Playfair Display';font-size:2.5rem;margin-bottom:0.5rem;line-height:1;">
+                Search Results for <span style="color:var(--clr-primary);">"{{ query }}"</span>
+            </h1>
+            <p style="color:var(--clr-text-sub);font-size:1.1rem;">Found {{ posters|length }} matching result{{ posters|length|pluralize }}</p>
+        {% else %}
+            <h1 style="font-family:'Playfair Display';font-size:2.5rem;margin-bottom:0.5rem;line-height:1;">
+                Discover Content
+            </h1>
+            <p style="color:var(--clr-text-sub);font-size:1.1rem;">Search across our entire library including cast, directors, and genres.</p>
+        {% endif %}
+    </div>
+
+    {% if query %}
+        <div class="content-row" style="padding-top:0;">
+            <div style="display:grid;grid-template-columns:repeat(auto-fill, minmax(200px, 1fr));gap:1.5rem;">
+                {% for poster in posters %}
+                    <a href="{% url 'base:player' poster.movie.slug %}" class="card-item" style="flex:unset;">
+                        <img src="{{ poster.poster.url }}" alt="{{ poster.movie.title }}" class="card-thumb" loading="lazy">
+                        {% if poster.movie.is_premium %}<span class="card-badge">Premium</span>{% endif %}
+                        <div class="card-inner-overlay">
+                            <div class="card-meta">
+                                <div class="item-title">{{ poster.movie.title }}</div>
+                                <div class="item-info">
+                                    <span class="item-rating">★ {{ poster.movie.rating }}</span>
+                                    <span>{{ poster.movie.year }}</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="play-hint"><i class="fas fa-play"></i></div>
+                    </a>
+                {% empty %}
+                    <div style="grid-column:1/-1;text-align:center;padding:4rem;color:var(--clr-text-sub);">
+                        <i class="fas fa-search" style="font-size:3rem;margin-bottom:1rem;opacity:0.3;"></i>
+                        <h3 style="color:white;margin-bottom:10px;">No exact matches found</h3>
+                        <p>Try searching with broader terms, different keywords, or check spelling.</p>
+                        <a href="{% url 'base:movies' %}" class="fl-btn fl-btn-primary" style="margin-top:20px;">Browse All Movies</a>
+                    </div>
+                {% endfor %}
+            </div>
+        </div>
+    {% endif %}
+
+</main>
+
+<footer class="fl-footer" style="margin-top:auto;">
+    <div class="container text-center" style="color:var(--clr-text-muted);font-size:0.9rem;">
+        © 2024 FreeLoot. Premium cinematic experience.
+    </div>
+</footer>
+
+</body>
+</html>

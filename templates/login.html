@@ -1,0 +1,78 @@
+{% load static %}
+{% load socialaccount %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sign In — FreeLoot</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <link rel="stylesheet" href="{% static 'css/freeloot.css' %}">
+</head>
+<body class="auth-page-bg" style="margin:0;">
+
+<div style="position:absolute;top:30px;left:40px;z-index:100;">
+    <a href="{% url 'base:home' %}" class="nav-brand">Free<span>Loot</span></a>
+</div>
+
+<div class="auth-card fade-in-up">
+    <div class="auth-header text-center">
+        <h1 class="auth-title" style="color:white;font-family:'Playfair Display';">Sign In</h1>
+        <p class="text-sub" style="margin-bottom:20px;">Welcome back to the cinematic universe.</p>
+    </div>
+
+    <!-- Django Messages -->
+    {% if messages %}
+        <div style="background:rgba(229,9,20,0.1);border-left:4px solid var(--clr-primary);padding:10px;margin-bottom:20px;color:white;font-size:0.9rem;">
+            {% for m in messages %}
+                {% if m.tags == 'error' %}
+                    <i class="fas fa-exclamation-circle"></i> Invalid credentials or error occurred.
+                {% else %}
+                    {{ m }}
+                {% endif %}
+            {% endfor %}
+        </div>
+    {% endif %}
+
+    <form method="post" action="{% url 'user:login' %}?next={{ request.GET.next|default:'' }}">
+        {% csrf_token %}
+        <div class="input-field">
+            <input type="text" name="username" class="fl-input" placeholder="Username or Email" required autocomplete="username">
+        </div>
+        
+        <div class="input-field">
+            <input type="password" name="password1" class="fl-input" placeholder="Password" required autocomplete="current-password">
+        </div>
+
+        <button type="submit" class="auth-btn">Sign In</button>
+        
+        <div class="auth-options">
+            <label style="display:flex;align-items:center;cursor:pointer;">
+                <input type="checkbox" checked style="margin-right:8px;accent-color:var(--clr-primary);"> Remember me
+            </label>
+            <a href="{% url 'reset_password' %}" style="color:var(--clr-text-sub);">Need help?</a>
+        </div>
+    </form>
+    
+    <div style="display:flex;align-items:center;margin:2rem 0;color:var(--clr-text-sub);font-size:0.85rem;">
+        <hr style="flex-grow:1;border:none;border-top:1px solid rgba(255,255,255,0.1);">
+        <span style="padding:0 10px;">OR</span>
+        <hr style="flex-grow:1;border:none;border-top:1px solid rgba(255,255,255,0.1);">
+    </div>
+
+    <form action="{% provider_login_url 'google' %}" method="post" style="width:100%;">
+        {% csrf_token %}
+        <button type="submit" class="google-auth-btn" style="width:100%;border:none;cursor:pointer;">
+            <img src="https://upload.wikimedia.org/wikipedia/commons/c/c1/Google_%22G%22_logo.svg" alt="Google" style="width:20px;height:20px;">
+            Sign in with Google
+        </button>
+    </form>
+
+    <div class="auth-footer text-center">
+        <p class="auth-switch">New to FreeLoot? <a href="{% url 'user:register' %}">Sign up now</a>.</p>
+    </div>
+</div>
+
+</body>
+</html>

@@ -1,0 +1,193 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Account — FreeLoot</title>
+    <!-- Fonts & Icons -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <link rel="stylesheet" href="{% static 'css/freeloot.css' %}">
+</head>
+<body style="background:var(--clr-bg-black);margin:0;padding:0;">
+
+<nav class="fl-navbar is-scrolled">
+    <div style="display:flex;align-items:center;gap:2rem;">
+        <a href="{% url 'base:home' %}" class="nav-brand">Free<span>Loot</span></a>
+        <ul class="nav-menu">
+            <li><a href="{% url 'base:home' %}" class="nav-item">Home</a></li>
+            <li><a href="{% url 'base:movies' %}" class="nav-item">Movies</a></li>
+        </ul>
+    </div>
+    <div class="nav-right">
+        <a href="{% url 'user:logout' %}" style="color:var(--clr-text-sub);font-size:0.95rem;font-weight:600;"><i class="fas fa-sign-out-alt"></i> Sign Out</a>
+    </div>
+</nav>
+
+<main class="profile-container fade-in-up" style="padding-top:80px;">
+
+    <!-- HEADER PROFILE INFO -->
+    <div class="profile-header">
+        <div class="profile-avatar-large">
+            {% if request.user.profile.profile_pic %}
+                <img src="{{ request.user.profile.profile_pic.url }}" style="width:100%;height:100%;border-radius:50%;object-fit:cover;">
+            {% else %}
+                {{ profile.get_initials }}
+            {% endif %}
+        </div>
+        <div class="profile-identity" style="flex-grow:1;">
+            <div style="display:flex;align-items:center;justify-content:space-between;">
+                <h1>{{ user.first_name }} {{ user.last_name }}</h1>
+                {% if request.user == user %}
+                    <a href="{% url 'plan:plans' %}" class="fl-btn fl-btn-outline" style="border-color:var(--clr-primary);color:var(--clr-primary);padding:8px 16px;font-size:0.85rem;"><i class="fas fa-crown"></i> {% if is_premium %}Manage Plan{% else %}Upgrade{% endif %}</a>
+                {% endif %}
+            </div>
+            <p style="color:var(--clr-text-sub);font-size:1.1rem;">@{{ user.username }} • Member since {{ profile.created_at|date:"Y" }}</p>
+            
+            {% if profile.bio %}
+                <p style="margin-top:1rem;color:#ccc;line-height:1.6;max-width:600px;">{{ profile.bio }}</p>
+            {% endif %}
+            
+            <div class="profile-stats">
+                <div class="stat-item">
+                    <span class="stat-value">{{ watchlist|length }}</span>
+                    <span class="stat-label">Watchlist</span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-value">{{ user_reviews_count|default:0 }}</span>
+                    <span class="stat-label">Reviews</span>
+                </div>
+                {% if is_premium %}
+                <div class="stat-item" style="display:flex;align-items:center;gap:8px;">
+                    <span class="stat-value"><i class="fas fa-check-circle" style="color:#00e676;"></i> Premium</span>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- TABS NAVIGATION -->
+    <div class="profile-tabs">
+        <div class="tab-btn active" onclick="switchTab('watchlist')">My List</div>
+        <div class="tab-btn" onclick="switchTab('history')">Watch History</div>
+        {% if request.user == user %}
+            <div class="tab-btn" onclick="switchTab('settings')">Settings</div>
+        {% endif %}
+    </div>
+
+    <!-- TAB: WATCHLIST -->
+    <div id="tab-watchlist" class="tab-content" style="display:block;">
+        {% if watchlist %}
+        <div class="content-row" style="padding-top:1rem;">
+            <div class="row-scroller" style="flex-wrap:wrap;overflow-x:visible;padding:0;">
+                {% for item in watchlist %}
+                <a href="{% url 'base:player' item.movie.slug %}" class="card-item" style="flex: 0 0 calc(20% - 10px);">
+                    <img src="{{ item.poster.url }}" alt="{{ item.movie.title }}" class="card-thumb" loading="lazy">
+                    <div class="card-inner-overlay">
+                        <div class="card-meta">
+                            <div class="item-title">{{ item.movie.title }}</div>
+                            <div class="item-info"><span>★ {{ item.movie.rating }}</span></div>
+                        </div>
+                    </div>
+                </a>
+                {% endfor %}
+            </div>
+        </div>
+        {% else %}
+        <div style="text-align:center;padding:4rem;color:var(--clr-text-sub);">
+            <i class="fas fa-list-ul" style="font-size:3rem;margin-bottom:1rem;opacity:0.3;"></i>
+            <h3 style="color:white;margin-bottom:10px;">Your list is empty</h3>
+            <p>Save shows and movies to keep track of what you want to watch.</p>
+            <a href="{% url 'base:movies' %}" class="fl-btn fl-btn-primary" style="margin-top:20px;">Explore Titles</a>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- TAB: HISTORY -->
+    <div id="tab-history" class="tab-content" style="display:none;">
+        {% if history %}
+        <div class="content-row" style="padding-top:1rem;">
+            <div class="row-scroller" style="flex-wrap:wrap;overflow-x:visible;padding:0;">
+                {% for item in history %}
+                <a href="{% url 'base:player' item.movie.slug %}" class="card-item" style="flex: 0 0 calc(20% - 10px);">
+                    <img src="{{ item.poster.url }}" alt="{{ item.movie.title }}" class="card-thumb" loading="lazy">
+                    <div class="card-inner-overlay" style="background:rgba(0,0,0,0.7);justify-content:center;align-items:center;">
+                        <i class="fas fa-play-circle" style="font-size:2.5rem;color:white;opacity:0.8;"></i>
+                    </div>
+                </a>
+                {% endfor %}
+            </div>
+        </div>
+        {% else %}
+        <div style="text-align:center;padding:4rem;color:var(--clr-text-sub);">
+            <i class="fas fa-history" style="font-size:3rem;margin-bottom:1rem;opacity:0.3;"></i>
+            <h3 style="color:white;margin-bottom:10px;">No watch history</h3>
+            <p>Start watching to see your viewing history here.</p>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- TAB: SETTINGS -->
+    {% if request.user == user %}
+    <div id="tab-settings" class="tab-content" style="display:none;max-width:800px;margin:0 auto;">
+        
+        <!-- Messages snippet -->
+        {% if messages %}
+            {% for m in messages %}
+                <div style="background:rgba(40,167,69,0.2);color:white;padding:10px;border-left:4px solid #28a745;margin-bottom:20px;">{{ m }}</div>
+            {% endfor %}
+        {% endif %}
+
+        <form method="post" action="{% url 'user:profile' %}" enctype="multipart/form-data">
+            {% csrf_token %}
+            <div style="margin-bottom:1.5rem;">
+                <label style="display:block;color:var(--clr-text-sub);margin-bottom:8px;">Avatar URL / Upload</label>
+                <div style="display:flex;align-items:center;gap:15px;background:#333;padding:15px;border-radius:8px;">
+                    <i class="fas fa-camera" style="font-size:1.5rem;color:#888;"></i>
+                    <input type="file" name="profile_pic" accept="image/*" style="color:white;font-size:0.9rem;">
+                </div>
+            </div>
+
+            <div style="display:flex;gap:2rem;margin-bottom:1.5rem;">
+                <div style="flex:1;">
+                    <label style="display:block;color:var(--clr-text-sub);margin-bottom:8px;">First Name</label>
+                    <input type="text" name="first_name" value="{{ user.first_name }}" class="fl-input">
+                </div>
+                <div style="flex:1;">
+                    <label style="display:block;color:var(--clr-text-sub);margin-bottom:8px;">Last Name</label>
+                    <input type="text" name="last_name" value="{{ user.last_name }}" class="fl-input">
+                </div>
+            </div>
+
+            <div style="margin-bottom:1.5rem;">
+                <label style="display:block;color:var(--clr-text-sub);margin-bottom:8px;">Bio</label>
+                <textarea name="bio" class="fl-input" style="min-height:100px;resize:vertical;">{{ profile.bio }}</textarea>
+            </div>
+
+            <div class="auth-options" style="margin-bottom:2rem;flex-direction:row-reverse;justify-content:flex-start;gap:2rem;">
+                <label style="display:flex;align-items:center;cursor:pointer;color:white;">
+                    <input type="checkbox" name="is_public_watchlist" {% if profile.is_public_watchlist %}checked{% endif %} style="margin-right:8px;accent-color:var(--clr-primary);"> Make Watchlist Public
+                </label>
+            </div>
+
+            <div style="border-top:1px solid var(--border-light);padding-top:2rem;display:flex;justify-content:flex-end;">
+                <button type="submit" class="fl-btn fl-btn-primary">Save Changes</button>
+            </div>
+        </form>
+    </div>
+    {% endif %}
+
+</main>
+
+<script>
+    function switchTab(tabId) {
+        document.querySelectorAll('.tab-content').forEach(el => el.style.display = 'none');
+        document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+        document.getElementById(`tab-${tabId}`).style.display = 'block';
+        event.target.classList.add('active');
+    }
+</script>
+
+</body>
+</html>

@@ -1,0 +1,71 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Secure Checkout — FreeLoot</title>
+    <!-- Fonts & Icons -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{% static 'css/freeloot.css' %}">
+</head>
+<body style="background:var(--clr-bg-black);margin:0;padding:2rem;display:flex;align-items:center;justify-content:center;min-height:100vh;">
+
+<div class="auth-card fade-in-up" style="max-width:500px;text-align:center;">
+    <h1 style="font-family:'Playfair Display';font-size:2.5rem;margin-bottom:1rem;">Complete Your Purchase</h1>
+    <p style="color:var(--clr-text-sub);margin-bottom:2rem;">Upgrading to FreeLoot {{ plan.label }} for ₹{{ plan.price }}/mo.</p>
+    
+    <div style="background:rgba(229,9,20,0.1);border:1px solid rgba(229,9,20,0.3);padding:20px;border-radius:8px;margin-bottom:2rem;">
+        <h3 style="font-size:1.5rem;margin-bottom:10px;">{{ plan.label }} Plan</h3>
+        <p style="color:#e0e0e0;font-size:1.1rem;margin:0;">Total Due Today: <strong style="color:var(--clr-primary);">₹{{ plan.price }}</strong></p>
+    </div>
+
+    <!-- Razorpay Checkout Form -->
+    <form action="{% url 'plan:razorpay-callback' %}" method="POST">
+        {% csrf_token %}
+        <input type="hidden" name="plan_id" value="{{ plan.id }}">
+        <script
+            src="https://checkout.razorpay.com/v1/checkout.js"
+            data-key="{{ razorpay_key_id }}"
+            data-amount="{{ amount }}"
+            data-currency="{{ currency }}"
+            data-order_id="{{ order_id }}"
+            data-buttontext="Pay Now (₹{{ plan.price }})"
+            data-name="FreeLoot Premium"
+            data-description="Upgrade to {{ plan.label }}"
+            data-image="https://upload.wikimedia.org/wikipedia/commons/f/f9/Film_reel_icon.svg"
+            data-prefill.name="{{ request.user.first_name }} {{ request.user.last_name }}"
+            data-prefill.email="{{ request.user.email }}"
+            data-theme.color="#E50914"
+        ></script>
+        
+        <!-- Style override for razorpay btn injected by their script -->
+        <style>
+            .razorpay-payment-button {
+                width: 100%;
+                background: var(--clr-primary);
+                color: white;
+                border: none;
+                padding: 15px;
+                border-radius: 8px;
+                font-size: 1.1rem;
+                font-weight: 600;
+                cursor: pointer;
+                transition: 0.3s;
+                font-family: 'Inter', sans-serif;
+            }
+            .razorpay-payment-button:hover {
+                background: #b81d24;
+                transform: translateY(-2px);
+                box-shadow: 0 4px 15px rgba(229,9,20,0.4);
+            }
+        </style>
+    </form>
+    
+    <div style="margin-top:2rem;">
+        <a href="{% url 'plan:plans' %}" style="color:var(--clr-text-sub);font-size:0.9rem;">Return to Plans</a>
+    </div>
+</div>
+
+</body>
+</html>

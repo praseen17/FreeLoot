@@ -1,0 +1,145 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Movies — FreeLoot</title>
+    <!-- Fonts & Icons -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <link rel="stylesheet" href="{% static 'css/freeloot.css' %}">
+</head>
+<body style="background:var(--clr-bg-black);margin:0;padding:0;min-height:100vh;display:flex;flex-direction:column;">
+
+<nav class="fl-navbar is-scrolled">
+    <div style="display:flex;align-items:center;gap:2rem;">
+        <a href="{% url 'base:home' %}" class="nav-brand">Free<span>Loot</span></a>
+        <ul class="nav-menu">
+            <li><a href="{% url 'base:home' %}" class="nav-item">Home</a></li>
+            <li><a href="{% url 'base:movies' %}" class="nav-item active">Movies</a></li>
+            <li><a href="{% url 'base:tv-shows' %}" class="nav-item">TV Shows</a></li>
+        </ul>
+    </div>
+    <div class="nav-right">
+        <form class="search-wrapper" action="{% url 'base:search' %}" method="get">
+            <button type="submit" class="fas fa-search search-btn" style="background:none;border:none;color:inherit;padding:0;cursor:pointer;"></button>
+            <input type="text" name="query" placeholder="Search movies..." class="search-input" autocomplete="off">
+        </form>
+        {% if request.user.is_authenticated %}
+            <a href="{% url 'user:profile' %}" class="profile-avatar">
+                {{ request.user.profile.get_initials }}
+            </a>
+        {% else %}
+            <a href="{% url 'user:login' %}" style="color:white;font-weight:600;font-size:0.9rem;">Sign In</a>
+        {% endif %}
+    </div>
+</nav>
+
+<main class="container fade-in-up" style="padding-top:100px;flex-grow:1;">
+
+    <div style="display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:2rem;flex-wrap:wrap;gap:1.5rem;">
+        <div>
+            <h1 style="font-family:'Playfair Display';font-size:3rem;margin-bottom:0.5rem;line-height:1;">Movies Universe</h1>
+            <p style="color:var(--clr-text-sub);font-size:1.1rem;">Explore blockbusters, indie gems, and timeless classics.</p>
+        </div>
+        
+        <!-- Filter Form -->
+        <form id="filterForm" method="GET" style="display:flex;gap:1rem;flex-wrap:wrap;">
+            <!-- Genre -->
+            <select name="genres" class="fl-input" style="padding:10px;width:auto;" onchange="document.getElementById('filterForm').submit()">
+                <option value="">All Genres</option>
+                {% for g in genres %}
+                    <option value="{{ g.slug }}" {% if request.GET.genres == g.slug %}selected{% endif %}>{{ g.title }}</option>
+                {% endfor %}
+            </select>
+            
+            <!-- Language -->
+            <select name="lang" class="fl-input" style="padding:10px;width:auto;" onchange="document.getElementById('filterForm').submit()">
+                <option value="">All Languages</option>
+                {% for k, v in lang_choices %}
+                    <option value="{{ k }}" {% if request.GET.lang == k %}selected{% endif %}>{{ v }}</option>
+                {% endfor %}
+            </select>
+            
+            <!-- Mood -->
+            <select name="mood" class="fl-input" style="padding:10px;width:auto;" onchange="document.getElementById('filterForm').submit()">
+                <option value="">Any Mood</option>
+                {% for k, v in mood_choices %}
+                    <option value="{{ k }}" {% if request.GET.mood == k %}selected{% endif %}>{{ v }}</option>
+                {% endfor %}
+            </select>
+            
+            <!-- Rating -->
+            <select name="rating" class="fl-input" style="padding:10px;width:auto;" onchange="document.getElementById('filterForm').submit()">
+                <option value="">Any Rating</option>
+                <option value="9" {% if request.GET.rating == '9' %}selected{% endif %}>Masterpiece (9+)</option>
+                <option value="8" {% if request.GET.rating == '8' %}selected{% endif %}>Great (8+)</option>
+                <option value="7" {% if request.GET.rating == '7' %}selected{% endif %}>Good (7+)</option>
+            </select>
+            
+            <!-- Clear Filters -->
+            {% if request.GET %}
+                <a href="{% url 'base:movies' %}" class="fl-btn fl-btn-outline" style="padding:10px 15px;"><i class="fas fa-times"></i> Clear</a>
+            {% endif %}
+        </form>
+    </div>
+
+    <div class="content-row" style="padding-top:0;">
+        <div style="display:grid;grid-template-columns:repeat(auto-fill, minmax(200px, 1fr));gap:1.5rem;">
+            {% for poster in movies %}
+                <a href="{% url 'base:player' poster.movie.slug %}" class="card-item" style="flex:unset;">
+                    <img src="{{ poster.poster.url }}" alt="{{ poster.movie.title }}" class="card-thumb" loading="lazy">
+                    {% if poster.movie.is_premium %}<span class="card-badge">Premium</span>{% endif %}
+                    <div class="card-inner-overlay">
+                        <div class="card-meta">
+                            <div class="item-title">{{ poster.movie.title }}</div>
+                            <div class="item-info">
+                                <span class="item-rating">★ {{ poster.movie.rating }}</span>
+                                <span>{{ poster.movie.year }}</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="play-hint"><i class="fas fa-play"></i></div>
+                </a>
+            {% empty %}
+                <div style="grid-column:1/-1;text-align:center;padding:4rem;color:var(--clr-text-sub);">
+                    <i class="fas fa-film" style="font-size:3rem;margin-bottom:1rem;opacity:0.3;"></i>
+                    <h3 style="color:white;margin-bottom:10px;">No movies found</h3>
+                    <p>Try adjusting your filters to find what you're looking for.</p>
+                </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- Pagination -->
+    {% if movies.has_other_pages %}
+    <div style="display:flex;justify-content:center;gap:10px;margin:3rem 0;">
+        {% if movies.has_previous %}
+            <a href="?page={{ movies.previous_page_number }}{% for key, value in request.GET.items %}{% if key != 'page' %}&{{ key }}={{ value }}{% endif %}{% endfor %}" class="fl-btn fl-btn-outline" style="padding:8px 15px;"><i class="fas fa-chevron-left"></i> Previous</a>
+        {% endif %}
+        
+        {% for i in movies.paginator.page_range %}
+            {% if movies.number == i %}
+                <span class="fl-btn fl-btn-primary" style="padding:8px 15px;cursor:default;">{{ i }}</span>
+            {% else %}
+                <a href="?page={{ i }}{% for key, value in request.GET.items %}{% if key != 'page' %}&{{ key }}={{ value }}{% endif %}{% endfor %}" class="fl-btn fl-btn-outline" style="padding:8px 15px;">{{ i }}</a>
+            {% endif %}
+        {% endfor %}
+
+        {% if movies.has_next %}
+            <a href="?page={{ movies.next_page_number }}{% for key, value in request.GET.items %}{% if key != 'page' %}&{{ key }}={{ value }}{% endif %}{% endfor %}" class="fl-btn fl-btn-outline" style="padding:8px 15px;">Next <i class="fas fa-chevron-right"></i></a>
+        {% endif %}
+    </div>
+    {% endif %}
+
+</main>
+
+<footer class="fl-footer" style="margin-top:auto;">
+    <div class="container text-center" style="color:var(--clr-text-muted);font-size:0.9rem;">
+        © 2024 FreeLoot. Premium cinematic experience.
+    </div>
+</footer>
+
+</body>
+</html>

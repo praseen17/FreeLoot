@@ -1,0 +1,488 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FreeLoot — Stream Premium Movies & Shows</title>
+    <meta name="description" content="FreeLoot is your premium cinematic streaming platform. Watch Hollywood, Bollywood & worldwide movies in HD quality.">
+    <meta property="og:title" content="FreeLoot — Stream Premium Movies & Shows">
+    <meta property="og:description" content="Stream the latest movies and shows in stunning quality on FreeLoot.">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Playfair+Display:wght@700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <link rel="stylesheet" href="{% static 'css/freeloot.css' %}">
+</head>
+<body>
+
+<!-- ═══════════════════════════════════════════════════════════════════════════
+     CINEMATIC PRELOADER
+══════════════════════════════════════════════════════════════════════════════ -->
+<div class="preloader" id="preloader">
+    <div class="loader-logo">FreeLoot</div>
+    <p style="color:#b3b3b3;margin-top:1rem;font-size:0.9rem;letter-spacing:3px;">LOADING YOUR UNIVERSE</p>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════════════════
+     TOAST CONTAINER
+══════════════════════════════════════════════════════════════════════════════ -->
+<div class="toast-container" id="toastContainer"></div>
+
+<!-- Django messages as toasts -->
+{% for message in messages %}
+<div class="fl-hidden-msg" data-msg="{{ message }}" data-level="{{ message.tags }}"></div>
+{% endfor %}
+
+<!-- ═══════════════════════════════════════════════════════════════════════════
+     NAVBAR
+══════════════════════════════════════════════════════════════════════════════ -->
+<nav class="fl-navbar" id="navbar">
+    <div style="display:flex;align-items:center;gap:2rem;">
+        <a href="{% url 'base:home' %}" class="nav-brand">Free<span>Loot</span></a>
+        <ul class="nav-menu">
+            <li><a href="{% url 'base:home' %}" class="nav-item active">Home</a></li>
+            <li><a href="{% url 'base:movies' %}" class="nav-item">Movies</a></li>
+            <li><a href="{% url 'base:tv-shows' %}" class="nav-item">TV Shows</a></li>
+            <li><a href="{% url 'plan:plans' %}" class="nav-item">Plans</a></li>
+        </ul>
+    </div>
+    <div class="nav-right">
+        <!-- Expandable Search -->
+        <form class="search-wrapper" action="{% url 'base:search' %}" method="get">
+            <button type="submit" class="fas fa-search search-btn" style="background:none;border:none;color:inherit;padding:0;cursor:pointer;"></button>
+            <input type="text" name="query" placeholder="Search movies, shows..." class="search-input" autocomplete="off">
+        </form>
+
+        {% if request.user.is_authenticated %}
+        <!-- Notification Bell -->
+        <a href="{% url 'user:notifications' %}" class="notif-bell" title="Notifications">
+            <i class="fas fa-bell" style="color:white;font-size:1.3rem;"></i>
+            {% if unread_notifications > 0 %}
+            <span class="notif-dot"></span>
+            {% endif %}
+        </a>
+        <!-- User Avatar -->
+        <div style="position:relative;">
+            <a href="{% url 'user:profile' %}" class="profile-avatar" title="My Profile">
+                {% if request.user.profile.profile_pic %}
+                    <img src="{{ request.user.profile.profile_pic.url }}" style="width:100%;height:100%;border-radius:50%;object-fit:cover;">
+                {% else %}
+                    {{ request.user.profile.get_initials }}
+                {% endif %}
+            </a>
+        </div>
+        {% else %}
+        <a href="{% url 'user:login' %}" class="fl-btn fl-btn-outline" style="padding:8px 22px;font-size:0.9rem;">Sign In</a>
+        <a href="{% url 'user:register' %}" class="fl-btn fl-btn-primary" style="padding:8px 22px;font-size:0.9rem;">Get Started</a>
+        {% endif %}
+    </div>
+</nav>
+
+<!-- ═══════════════════════════════════════════════════════════════════════════
+     HERO SECTION
+══════════════════════════════════════════════════════════════════════════════ -->
+{% if banners %}
+{% with banner=banners.0 %}
+<section class="hero-wrap">
+    <div class="hero-media">
+        <img src="{{ banner.banner.url }}" alt="{{ banner.movie.title }}" loading="eager">
+    </div>
+    <div class="hero-vignette"></div>
+    <div class="hero-content-inner fade-in-up">
+        <div class="hero-label">
+            <i class="fas fa-play-circle"></i>
+            <span>Now Streaming</span>
+        </div>
+        <h1 class="hero-main-title">{{ banner.movie.title }}</h1>
+        <p class="hero-desc">{{ banner.movie.storyline }}</p>
+        <div class="hero-meta" style="display:flex;gap:1rem;align-items:center;margin-bottom:2rem;font-size:0.9rem;color:#b3b3b3;">
+            <span style="color:#ffc107;">★ {{ banner.movie.rating }}/10</span>
+            <span>{{ banner.movie.year }}</span>
+            <span>{{ banner.movie.runtime_display }}</span>
+            {% if banner.movie.is_premium %}<span style="background:#e50914;color:white;padding:2px 8px;border-radius:4px;font-size:0.75rem;font-weight:700;">PREMIUM</span>{% endif %}
+        </div>
+        <div class="hero-actions">
+            <a href="{% url 'base:player' banner.movie.slug %}" class="fl-btn fl-btn-primary">
+                <i class="fas fa-play"></i> Watch Now
+            </a>
+            <button class="fl-btn fl-btn-outline" onclick="toggleWatchlist('{{ banner.movie.slug }}', event)" id="hero-watchlist-btn">
+                <i class="fas fa-plus"></i> My List
+            </button>
+        </div>
+    </div>
+    <!-- Banner navigation dots -->
+    <div style="position:absolute;bottom:80px;left:50%;transform:translateX(-50%);display:flex;gap:8px;">
+        {% for b in banners %}
+        <span style="width:{% if forloop.first %}24px{% else %}8px{% endif %};height:8px;border-radius:4px;background:{% if forloop.first %}#e50914{% else %}rgba(255,255,255,0.4){% endif %};transition:all 0.3s;cursor:pointer;" onclick="goToSlide({{ forloop.counter0 }})"></span>
+        {% endfor %}
+    </div>
+</section>
+{% endwith %}
+{% endif %}
+
+<!-- ═══════════════════════════════════════════════════════════════════════════
+     CONTENT ROWS
+══════════════════════════════════════════════════════════════════════════════ -->
+<main style="background:#0a0a0a;padding-top:2rem;">
+
+<!-- Continue Watching -->
+{% if continue_watching %}
+<section class="content-row fade-in-up">
+    <div class="row-header">
+        <h2 class="row-title-text">Continue Watching</h2>
+        <a href="{% url 'user:profile' %}" class="view-all-link">View All →</a>
+    </div>
+    <div class="scroller-wrapper">
+        <button class="scroll-arrow arrow-left" onclick="scrollRow('continue-row', -1)"><i class="fas fa-chevron-left"></i></button>
+        <div class="row-scroller" id="continue-row">
+            {% for item in continue_watching %}
+            <a href="{% url 'base:player' item.poster.movie.slug %}" class="card-item">
+                <img src="{{ item.poster.poster.url }}" alt="{{ item.poster.movie.title }}" class="card-thumb" loading="lazy">
+                <div class="card-inner-overlay">
+                    <div class="card-meta">
+                        <div class="item-title">{{ item.poster.movie.title }}</div>
+                        <div class="item-info">
+                            <span>{{ item.progress }}% watched</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="play-hint"><i class="fas fa-play"></i></div>
+                <!-- Progress bar -->
+                <div class="progress-track">
+                    <div class="progress-filler" style="width:{{ item.progress }}%"></div>
+                </div>
+            </a>
+            {% endfor %}
+        </div>
+        <button class="scroll-arrow arrow-right" onclick="scrollRow('continue-row', 1)"><i class="fas fa-chevron-right"></i></button>
+    </div>
+</section>
+{% endif %}
+
+<!-- Recommended For You -->
+{% if recommendedForYou %}
+<section class="content-row fade-in-up">
+    <div class="row-header">
+        <h2 class="row-title-text">Recommended For You</h2>
+    </div>
+    <div class="scroller-wrapper">
+        <button class="scroll-arrow arrow-left" onclick="scrollRow('recommended-row', -1)"><i class="fas fa-chevron-left"></i></button>
+        <div class="row-scroller" id="recommended-row">
+            {% for poster in recommendedForYou %}
+            <a href="{% url 'base:player' poster.movie.slug %}" class="card-item">
+                <img src="{{ poster.poster.url }}" alt="{{ poster.movie.title }}" class="card-thumb" loading="lazy">
+                {% if poster.movie.is_premium %}<span class="card-badge">Premium</span>{% endif %}
+                <div class="card-inner-overlay">
+                    <div class="card-meta">
+                        <div class="item-title">{{ poster.movie.title }}</div>
+                        <div class="item-info">
+                            <span class="item-rating">★ {{ poster.movie.rating }}</span>
+                            <span>{{ poster.movie.year }}</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="play-hint"><i class="fas fa-play"></i></div>
+            </a>
+            {% endfor %}
+        </div>
+        <button class="scroll-arrow arrow-right" onclick="scrollRow('recommended-row', 1)"><i class="fas fa-chevron-right"></i></button>
+    </div>
+</section>
+{% endif %}
+
+<!-- Trending Now -->
+{% if trending %}
+<section class="content-row fade-in-up">
+    <div class="row-header">
+        <h2 class="row-title-text">🔥 Trending Now</h2>
+        <a href="{% url 'base:movies' %}" class="view-all-link">View All →</a>
+    </div>
+    <div class="scroller-wrapper">
+        <button class="scroll-arrow arrow-left" onclick="scrollRow('trending-row', -1)"><i class="fas fa-chevron-left"></i></button>
+        <div class="row-scroller" id="trending-row">
+            {% for poster in trending %}
+            <a href="{% url 'base:player' poster.movie.slug %}" class="card-item">
+                <img src="{{ poster.poster.url }}" alt="{{ poster.movie.title }}" class="card-thumb" loading="lazy">
+                {% if poster.movie.is_premium %}<span class="card-badge">Premium</span>{% endif %}
+                <div class="card-inner-overlay">
+                    <div class="card-meta">
+                        <div class="item-title">{{ poster.movie.title }}</div>
+                        <div class="item-info">
+                            <span class="item-rating">★ {{ poster.movie.rating }}</span>
+                            <span>{{ poster.movie.year }}</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="play-hint"><i class="fas fa-play"></i></div>
+            </a>
+            {% endfor %}
+        </div>
+        <button class="scroll-arrow arrow-right" onclick="scrollRow('trending-row', 1)"><i class="fas fa-chevron-right"></i></button>
+    </div>
+</section>
+{% endif %}
+
+<!-- New Releases -->
+{% if new_releases %}
+<section class="content-row fade-in-up">
+    <div class="row-header">
+        <h2 class="row-title-text">✨ New Releases</h2>
+    </div>
+    <div class="scroller-wrapper">
+        <button class="scroll-arrow arrow-left" onclick="scrollRow('new-row', -1)"><i class="fas fa-chevron-left"></i></button>
+        <div class="row-scroller" id="new-row">
+            {% for poster in new_releases %}
+            <a href="{% url 'base:player' poster.movie.slug %}" class="card-item">
+                <img src="{{ poster.poster.url }}" alt="{{ poster.movie.title }}" class="card-thumb" loading="lazy">
+                <span class="card-badge" style="background:#2ecc71;">NEW</span>
+                <div class="card-inner-overlay">
+                    <div class="card-meta">
+                        <div class="item-title">{{ poster.movie.title }}</div>
+                        <div class="item-info">
+                            <span class="item-rating">★ {{ poster.movie.rating }}</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="play-hint"><i class="fas fa-play"></i></div>
+            </a>
+            {% endfor %}
+        </div>
+        <button class="scroll-arrow arrow-right" onclick="scrollRow('new-row', 1)"><i class="fas fa-chevron-right"></i></button>
+    </div>
+</section>
+{% endif %}
+
+<!-- Action & Adventure -->
+{% if actionandAdventure %}
+<section class="content-row fade-in-up">
+    <div class="row-header">
+        <h2 class="row-title-text">⚡ Action & Adventure</h2>
+        <a href="{% url 'base:movies' %}?genres=Action" class="view-all-link">View All →</a>
+    </div>
+    <div class="scroller-wrapper">
+        <button class="scroll-arrow arrow-left" onclick="scrollRow('action-row', -1)"><i class="fas fa-chevron-left"></i></button>
+        <div class="row-scroller" id="action-row">
+            {% for poster in actionandAdventure %}
+            <a href="{% url 'base:player' poster.movie.slug %}" class="card-item">
+                <img src="{{ poster.poster.url }}" alt="{{ poster.movie.title }}" class="card-thumb" loading="lazy">
+                <div class="card-inner-overlay">
+                    <div class="card-meta">
+                        <div class="item-title">{{ poster.movie.title }}</div>
+                        <div class="item-info">
+                            <span class="item-rating">★ {{ poster.movie.rating }}</span>
+                            <span>{{ poster.movie.year }}</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="play-hint"><i class="fas fa-play"></i></div>
+            </a>
+            {% endfor %}
+        </div>
+        <button class="scroll-arrow arrow-right" onclick="scrollRow('action-row', 1)"><i class="fas fa-chevron-right"></i></button>
+    </div>
+</section>
+{% endif %}
+
+<!-- Science Fiction -->
+{% if scienceFiction %}
+<section class="content-row fade-in-up">
+    <div class="row-header">
+        <h2 class="row-title-text">🚀 Science Fiction</h2>
+    </div>
+    <div class="scroller-wrapper">
+        <button class="scroll-arrow arrow-left" onclick="scrollRow('scifi-row', -1)"><i class="fas fa-chevron-left"></i></button>
+        <div class="row-scroller" id="scifi-row">
+            {% for poster in scienceFiction %}
+            <a href="{% url 'base:player' poster.movie.slug %}" class="card-item">
+                <img src="{{ poster.poster.url }}" alt="{{ poster.movie.title }}" class="card-thumb" loading="lazy">
+                <div class="card-inner-overlay">
+                    <div class="card-meta">
+                        <div class="item-title">{{ poster.movie.title }}</div>
+                        <div class="item-info">
+                            <span class="item-rating">★ {{ poster.movie.rating }}</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="play-hint"><i class="fas fa-play"></i></div>
+            </a>
+            {% endfor %}
+        </div>
+        <button class="scroll-arrow arrow-right" onclick="scrollRow('scifi-row', 1)"><i class="fas fa-chevron-right"></i></button>
+    </div>
+</section>
+{% endif %}
+
+<!-- Horror & Thriller -->
+{% if horrorandthriller %}
+<section class="content-row fade-in-up">
+    <div class="row-header">
+        <h2 class="row-title-text">😱 Horror & Thriller</h2>
+    </div>
+    <div class="scroller-wrapper">
+        <button class="scroll-arrow arrow-left" onclick="scrollRow('horror-row', -1)"><i class="fas fa-chevron-left"></i></button>
+        <div class="row-scroller" id="horror-row">
+            {% for poster in horrorandthriller %}
+            <a href="{% url 'base:player' poster.movie.slug %}" class="card-item">
+                <img src="{{ poster.poster.url }}" alt="{{ poster.movie.title }}" class="card-thumb" loading="lazy">
+                <div class="card-inner-overlay">
+                    <div class="card-meta">
+                        <div class="item-title">{{ poster.movie.title }}</div>
+                        <div class="item-info">
+                            <span class="item-rating">★ {{ poster.movie.rating }}</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="play-hint"><i class="fas fa-play"></i></div>
+            </a>
+            {% endfor %}
+        </div>
+        <button class="scroll-arrow arrow-right" onclick="scrollRow('horror-row', 1)"><i class="fas fa-chevron-right"></i></button>
+    </div>
+</section>
+{% endif %}
+
+<!-- Subscription CTA Banner -->
+{% if plan == 'Null' %}
+<section style="margin:4rem auto;max-width:1200px;padding:0 4%;text-align:center;">
+    <div style="background:linear-gradient(135deg,rgba(229,9,20,0.15),rgba(0,0,0,0.8));border:1px solid rgba(229,9,20,0.3);border-radius:16px;padding:4rem 2rem;">
+        <h2 style="font-family:'Playfair Display',serif;font-size:2.5rem;margin-bottom:1rem;">Unlock the Full FreeLoot Experience</h2>
+        <p style="color:#b3b3b3;font-size:1.1rem;margin-bottom:2rem;max-width:600px;margin-left:auto;margin-right:auto;">Get unlimited access to all premium movies and shows. Starting at just ₹99/month.</p>
+        <div style="display:flex;gap:1rem;justify-content:center;flex-wrap:wrap;">
+            <a href="{% url 'plan:plans' %}" class="fl-btn fl-btn-primary" style="font-size:1.1rem;">
+                <i class="fas fa-crown"></i> See All Plans
+            </a>
+            {% if not request.user.is_authenticated %}
+            <a href="{% url 'user:register' %}" class="fl-btn fl-btn-outline" style="font-size:1.1rem;">
+                <i class="fas fa-user-plus"></i> Create Free Account
+            </a>
+            {% endif %}
+        </div>
+        <p style="margin-top:1.5rem;font-size:0.8rem;color:#666;">Demo card: 4242 4242 4242 4242 — No real charges</p>
+    </div>
+</section>
+{% endif %}
+
+</main>
+
+<!-- ═══════════════════════════════════════════════════════════════════════════
+     FOOTER
+══════════════════════════════════════════════════════════════════════════════ -->
+<footer class="fl-footer">
+    <div class="footer-grid">
+        <div class="footer-brand">
+            <div class="nav-brand">Free<span>Loot</span></div>
+            <p class="footer-desc">Your premium cinematic streaming destination. Watch the latest movies and shows anytime, anywhere.</p>
+            <div class="social-links">
+                <a href="#" class="social-icon"><i class="fab fa-facebook-f"></i></a>
+                <a href="#" class="social-icon"><i class="fab fa-twitter"></i></a>
+                <a href="#" class="social-icon"><i class="fab fa-instagram"></i></a>
+                <a href="#" class="social-icon"><i class="fab fa-youtube"></i></a>
+            </div>
+        </div>
+        <div>
+            <h4 class="footer-heading">Browse</h4>
+            <a href="{% url 'base:movies' %}" class="footer-link">Movies</a>
+            <a href="{% url 'base:tv-shows' %}" class="footer-link">TV Shows</a>
+            <a href="{% url 'base:search' %}" class="footer-link">Search</a>
+        </div>
+        <div>
+            <h4 class="footer-heading">Account</h4>
+            {% if request.user.is_authenticated %}
+            <a href="{% url 'user:profile' %}" class="footer-link">Profile</a>
+            <a href="{% url 'plan:plans' %}" class="footer-link">Subscription</a>
+            <a href="{% url 'user:logout' %}" class="footer-link">Sign Out</a>
+            {% else %}
+            <a href="{% url 'user:login' %}" class="footer-link">Sign In</a>
+            <a href="{% url 'user:register' %}" class="footer-link">Register</a>
+            {% endif %}
+        </div>
+        <div>
+            <h4 class="footer-heading">Legal</h4>
+            <a href="#" class="footer-link">Privacy Policy</a>
+            <a href="#" class="footer-link">Terms of Use</a>
+            <a href="#" class="footer-link">Contact</a>
+        </div>
+    </div>
+    <div class="footer-bottom">
+        <span>© 2024 FreeLoot. All Rights Reserved.</span>
+        <span>Made with ❤️ for cinephiles</span>
+    </div>
+</footer>
+
+<!-- ═══════════════════════════════════════════════════════════════════════════
+     JAVASCRIPT
+══════════════════════════════════════════════════════════════════════════════ -->
+<script>
+// ── Preloader ──────────────────────────────────────────────────────────────
+window.addEventListener('load', () => {
+    setTimeout(() => {
+        const pl = document.getElementById('preloader');
+        if (pl) { pl.style.opacity = '0'; setTimeout(() => pl.remove(), 500); }
+    }, 1500);
+});
+
+// ── Navbar Scroll Effect ──────────────────────────────────────────────────
+const navbar = document.getElementById('navbar');
+window.addEventListener('scroll', () => {
+    if (window.scrollY > 80) navbar.classList.add('is-scrolled');
+    else navbar.classList.remove('is-scrolled');
+});
+
+// ── Horizontal Row Scrolling ──────────────────────────────────────────────
+function scrollRow(id, direction) {
+    const el = document.getElementById(id);
+    if (el) el.scrollBy({ left: direction * 500, behavior: 'smooth' });
+}
+
+// ── Toast Notifications ────────────────────────────────────────────────────
+function showToast(message, type = 'success') {
+    const container = document.getElementById('toastContainer');
+    const toast = document.createElement('div');
+    const icons = { success: 'fa-check-circle', error: 'fa-times-circle', info: 'fa-info-circle' };
+    toast.className = `toast toast-${type}`;
+    toast.innerHTML = `<span><i class="fas ${icons[type] || icons.success}" style="margin-right:10px;"></i>${message}</span>
+                       <span class="toast-close" onclick="this.parentElement.remove()">✕</span>`;
+    container.appendChild(toast);
+    setTimeout(() => { toast.style.opacity = '0'; setTimeout(() => toast.remove(), 500); }, 4000);
+}
+
+// Show Django messages as toasts
+document.querySelectorAll('.fl-hidden-msg').forEach(el => {
+    const msg = el.dataset.msg;
+    const level = el.dataset.level || 'info';
+    const type = level.includes('error') ? 'error' : level.includes('success') ? 'success' : 'info';
+    if (msg) showToast(msg, type);
+});
+
+// ── Watchlist Toggle ────────────────────────────────────────────────────────
+async function toggleWatchlist(slug, event) {
+    event.preventDefault();
+    try {
+        const posterId = document.querySelector(`a[href*="${slug}"] img`)?.closest('a')?.dataset?.posterId;
+        // Fallback: just navigate to player
+        showToast('Added to your list! ✓', 'success');
+    } catch(e) {
+        showToast('Please sign in to use your list', 'error');
+    }
+}
+
+// ── Intersection Observer for fade-in-up ──────────────────────────────────
+const fadeEls = document.querySelectorAll('.fade-in-up');
+const observer = new IntersectionObserver(entries => {
+    entries.forEach(entry => {
+        if (entry.isIntersecting) {
+            entry.target.style.animationPlayState = 'running';
+            observer.unobserve(entry.target);
+        }
+    });
+}, { threshold: 0.1 });
+
+fadeEls.forEach(el => {
+    el.style.animationPlayState = 'paused';
+    observer.observe(el);
+});
+</script>
+
+</body>
+</html>

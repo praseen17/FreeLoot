@@ -1,0 +1,70 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Notifications — FreeLoot{% endblock title %}
+
+{% block content %}
+<div class="profile-container fade-in-up" style="margin-top:6rem; max-width:800px; padding: 0 2rem;">
+    <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:2rem; border-bottom:1px solid rgba(255,255,255,0.1); padding-bottom:1rem;">
+        <h1 style="font-family:'Playfair Display'; font-size:2.5rem; margin:0;">Notifications</h1>
+        <button id="markAllRead" class="fl-btn" style="padding:0.5rem 1rem; font-size:0.9rem; border-radius:30px;">
+            <i class="fas fa-check-double"></i> Mark All Read
+        </button>
+    </div>
+
+    <div class="notifications-list">
+        {% for notification in notifications %}
+            <div class="notification-item" style="background:rgba(255,255,255,{% if not notification.is_read %}0.08{% else %}0.02{% endif %}); padding:1.5rem; border-radius:12px; margin-bottom:1rem; border-left:4px solid {% if not notification.is_read %}var(--clr-primary){% else %}transparent{% endif %}; transition:0.3s; display:flex; flex-direction:column; gap:0.5rem;">
+                
+                <div style="display:flex; justify-content:space-between; align-items:center;">
+                    <h3 style="font-size:1.2rem; margin:0; color:white;">
+                        <i class="fas {% if notification.notification_type == 'reply' %}fa-reply{% elif notification.notification_type == 'system' %}fa-cog{% else %}fa-bell{% endif %}" style="color:var(--clr-primary); margin-right:8px;"></i>
+                        {{ notification.title }}
+                    </h3>
+                    <span style="font-size:0.8rem; color:var(--clr-text-muted);">{{ notification.created_at|timesince }} ago</span>
+                </div>
+
+                <p style="color:var(--clr-text-sub); margin:0.5rem 0 0 0; line-height:1.5;">{{ notification.message }}</p>
+                
+                {% if notification.link %}
+                    <a href="{{ notification.link }}" style="color:var(--clr-primary); font-weight:600; font-size:0.9rem; align-self:flex-start; margin-top:0.5rem;">
+                        View <i class="fas fa-arrow-right" style="font-size:0.8rem; margin-left:4px;"></i>
+                    </a>
+                {% endif %}
+
+            </div>
+        {% empty %}
+            <div style="text-align:center; padding:4rem 0; color:var(--clr-text-muted);">
+                <i class="fas fa-bell-slash" style="font-size:3rem; margin-bottom:1rem; opacity:0.5;"></i>
+                <p style="font-size:1.2rem;">You're all caught up! No notifications yet.</p>
+            </div>
+        {% endfor %}
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    const markAllBtn = document.getElementById('markAllRead');
+    if(markAllBtn) {
+        markAllBtn.addEventListener('click', async () => {
+            try {
+                const response = await fetch("{% url 'user:mark-notifications-read' %}", {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': '{{ csrf_token }}'
+                    },
+                    body: JSON.stringify({ 'all': true })
+                });
+                
+                if(response.ok) {
+                    window.location.reload();
+                }
+            } catch (err) {
+                console.error(err);
+            }
+        });
+    }
+});
+</script>
+{% endblock content %}
